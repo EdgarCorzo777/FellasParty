@@ -2,6 +2,12 @@
 
 Juego web de feria nocturna para una pantalla y entre dos y seis celulares. Cada torneo tiene ocho rondas. El catálogo incluye veinte minijuegos y diez personajes originales.
 
+## Jugar por internet
+
+[Desplegar Fellas Party en Render](https://render.com/deploy?repo=https://github.com/EdgarCorzo777/FellasParty). Inicia sesión, autoriza el acceso al repositorio si Render lo solicita y confirma la creación del servicio gratuito.
+
+Cuando el servicio esté activo, abre su dirección HTTPS en la pantalla principal y pulsa **Crear sala**. Cada jugador puede escanear el QR o abrir `/join` en ese mismo dominio e ingresar el código. Los celulares pueden usar datos móviles o cualquier red Wi-Fi. Un reinicio del servicio cierra las salas activas.
+
 ## Jugar en casa
 
 Se necesita Node.js 20.19 o posterior y npm en el computador anfitrión.

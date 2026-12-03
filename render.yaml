@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: fellas-party
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /host
+    envVars:
+      - key: NODE_VERSION
+        value: "24.16.0"
