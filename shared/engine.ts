@@ -1,4 +1,11 @@
-import { period, walls, type Wall } from "./arena";
+import {
+  bridgeWindow,
+  iceValue,
+  period,
+  refugeRadius,
+  walls,
+  type Wall,
+} from "./arena";
 import {
   bridgeTarget,
   cell,
@@ -12,6 +19,14 @@ import {
   type State,
 } from "./catalog";
 const random = (a: number, b: number) => a + Math.random() * (b - a);
+const maskTarget = () => [
+  random(0.18, 0.41),
+  random(0.21, 0.51),
+  random(0.59, 0.82),
+  random(0.21, 0.51),
+  random(0.31, 0.69),
+  random(0.62, 0.83),
+];
 export function setup(room: State): Field {
   const people = room.players.filter(
     (p) => !room.tie || room.finalists.includes(p.id),
@@ -55,14 +70,7 @@ export function setup(room: State): Field {
     power: 0,
     bridges: [0.5, 0.5],
     stages: [0, 0],
-    target: [
-      random(0.18, 0.41),
-      random(0.21, 0.51),
-      random(0.59, 0.82),
-      random(0.21, 0.51),
-      random(0.31, 0.69),
-      random(0.62, 0.83),
-    ],
+    target: maskTarget(),
     seed: Math.floor(random(1, 99999)),
     blast: -2000,
   };
@@ -98,14 +106,22 @@ export function input(
     if (g === "face" && Number.isInteger(i) && i >= 0 && i < 3) {
       a.shape[i * 2] = x;
       a.shape[i * 2 + 1] = y;
-      a.s = Math.max(
-        0,
-        Math.round(
-          100 -
-            100 *
-              a.shape.reduce((sum, v, k) => sum + Math.abs(v - f.target[k]), 0),
-        ),
-      );
+      const goal = a.goal ?? f.target;
+      a.s =
+        a.step * 100 +
+        Math.max(
+          0,
+          Math.round(
+            100 -
+              100 *
+                a.shape.reduce((sum, v, k) => sum + Math.abs(v - goal[k]), 0),
+          ),
+        );
+      if (a.shape.every((v, k) => Math.abs(v - goal[k]) < 0.045)) {
+        a.step++;
+        a.s = a.step * 100;
+        a.goal = maskTarget();
+      }
     }
     if (g === "wash") {
       const k =
@@ -113,6 +129,11 @@ export function input(
       if (!a.marks.includes(k)) {
         a.marks.push(k);
         a.s++;
+        if (a.marks.length === 48) {
+          a.s += 8;
+          a.marks = [];
+          a.step++;
+        }
       }
     }
     if (g === "cut") {
@@ -122,16 +143,58 @@ export function input(
       }
       const k = outline.findIndex(([u, v]) => distance(x, y, u, v) < 0.045);
       if (k < 0) a.hits++;
-      else if (!a.marks.includes(k)) a.marks.push(k);
+      else if (!a.marks.includes(k)) {
+        const gap = Math.abs(k - (a.marks.at(-1) ?? k));
+        if (Math.min(gap, outline.length - gap) <= 2) a.marks.push(k);
+        else a.hits++;
+      }
       a.s = Math.max(0, Math.round(a.marks.length * 2.5 - a.hits * 0.3));
     }
   }
   if (!Number.isInteger(b) || t - a.last < 90) return false;
   a.last = t;
   switch (g) {
+    case "cover":
+      if (b === 2 && t - a.flash > 650) {
+        a.flash = t;
+        for (const rival of f.actors) {
+          const dx = rival.x - a.x,
+            dy = rival.y - a.y,
+            len = Math.hypot(dx, dy);
+          if (rival !== a && len < 92) {
+            rival.x = clamp(
+              rival.x + (58 * (dx || 1)) / Math.max(1, len),
+              12,
+              988,
+            );
+            rival.y = clamp(rival.y + (58 * dy) / Math.max(1, len), 12, 548);
+          }
+        }
+      }
+      break;
+    case "feast":
+    case "stamp": {
+      if (b !== 2 || t - a.flash < 320) break;
+      a.flash = t;
+      const team = room.players.find((p) => p.id === id)!.team;
+      const k = cell(a.x, a.y, 12, 8);
+      for (const n of [
+        k,
+        k - 12,
+        k + 12,
+        k % 12 ? k - 1 : -1,
+        k % 12 < 11 ? k + 1 : -1,
+      ]) {
+        if (n < 0 || n >= 96 || (g === "feast" && f.tiles[n] >= 0)) continue;
+        f.tiles[n] = team;
+        if (g === "feast") a.s++;
+      }
+      break;
+    }
     case "flags":
-      if (t % period(g) > 850 && a.step === f.beat) {
-        a.s += b === f.sign ? 1 : 0;
+      if (a.step === f.beat) {
+        const reaction = (t % period(g)) - 850;
+        a.s += b === f.sign && reaction >= 0 ? (reaction < 480 ? 2 : 1) : 0;
         a.step++;
         a.flash = t;
       }
@@ -139,15 +202,16 @@ export function input(
     case "shake":
       if ((b === 0 || b === 1) && b !== a.btn) {
         a.btn = b;
-        a.s++;
-      }
+        a.hits++;
+        a.s += a.hits % 4 === 0 ? 2 : 1;
+      } else a.hits = 0;
       break;
     case "leap":
       if (b === lane(f.seed, a.step)) {
         a.step++;
         a.s = a.step;
       } else {
-        a.step = Math.max(0, a.step - 1);
+        a.step = Math.max(Math.floor(a.step / 5) * 5, a.step - 1);
         a.s = a.step;
       }
       break;
@@ -161,7 +225,7 @@ export function input(
         const photo = f.actors.filter(
           (other) => other !== a && visible(a, other, 143),
         );
-        a.s += photo.length;
+        a.s += photo.length + Number(photo.length >= 2);
       }
       break;
     case "escape": {
@@ -178,7 +242,7 @@ export function input(
       } else if (
         b === 2 &&
         a.step <= stage &&
-        Math.abs(f.bridges[team] - bridgeTarget(stage)) < 0.09
+        Math.abs(f.bridges[team] - bridgeTarget(stage)) < bridgeWindow(stage)
       ) {
         a.step = stage + 1;
         a.s++;
@@ -208,7 +272,7 @@ export function input(
         f.used = [];
         a.s = Math.max(0, a.s - 1);
       } else {
-        a.s += 2;
+        a.s += 2 + f.used.length;
         f.used.push(b!);
       }
       f.turn = (f.turn + 1) % f.actors.length;
@@ -241,10 +305,18 @@ export function tick(room: State, dt: number) {
     "cases",
   ];
   for (const [i, a] of f.actors.entries()) {
-    const team = room.players.find((p) => p.id === a.id)!.team;
     if (movers.includes(g)) {
-      let x = a.x + a.vx * d * 285,
-        y = a.y + a.vy * d * 285;
+      let vx = a.vx,
+        vy = a.vy;
+      if (g === "tops") {
+        const grip = 1 - Math.exp(-d * 4.5);
+        a.glideX = (a.glideX ?? 0) + (vx - (a.glideX ?? 0)) * grip;
+        a.glideY = (a.glideY ?? 0) + (vy - (a.glideY ?? 0)) * grip;
+        vx = a.glideX * 1.35;
+        vy = a.glideY * 1.35;
+      }
+      let x = a.x + vx * d * 285,
+        y = a.y + vy * d * 285;
       if (g === "camera") {
         for (const wall of walls) {
           if (inside(x, a.y, wall)) x = a.x;
@@ -267,48 +339,50 @@ export function tick(room: State, dt: number) {
       a.x = clamp(x, 12, 988);
       a.y = clamp(y, 12, 548);
     }
-    const k = cell(a.x, a.y, 12, 8),
-      near = distance(a.x, a.y, f.tx, f.ty);
+    const near = distance(a.x, a.y, f.tx, f.ty);
     switch (g) {
       case "curtain":
-        if (change && near < 117) a.s++;
+        if (change && near < refugeRadius(f.beat)) a.s++;
         break;
       case "tiles":
-        if (change && cell(a.x, a.y, 3, 2) === f.sign) a.s++;
+        if (change) {
+          const safe = cell(a.x, a.y, 3, 2) === f.sign;
+          a.hits = safe ? a.hits + 1 : 0;
+          if (safe) a.s += a.hits > 1 ? 2 : 1;
+          else a.flash = t;
+        }
         break;
       case "bulbs": {
         const k = cell(a.x, a.y, 4, 3);
         if (Math.floor(t / 1000) > a.step) {
           a.step = Math.floor(t / 1000);
-          if (panelCount(k, t) > 0 || a.jump > t) a.s++;
+          if (panelCount(k, t) > 0) a.s++;
+          else if (a.jump > t) a.s += 2;
           else a.flash = t;
         }
         break;
       }
       case "parade": {
         const row = ((t % cycle) / cycle) * 680 - 60;
-        if (Math.abs(row - a.y) < 35 && Math.abs(a.x - f.tx) > 112) a.hits = 1;
+        if (Math.abs(row - a.y) < 35 && Math.abs(a.x - f.tx) > 112 && !a.hits) {
+          a.hits = 1;
+          a.y = clamp(a.y + 62, 12, 548);
+          a.flash = t;
+        }
         if (change) {
-          if (!a.hits) a.s++;
+          if (!a.hits) a.s += Math.abs(a.x - f.tx) < 48 ? 2 : 1;
           a.hits = 0;
         }
         break;
       }
       case "cases":
         if (change) {
-          if (near > 140 || a.jump > t) a.s++;
+          if (near > 140) a.s++;
+          else if (a.jump > t) a.s += 2;
           else a.flash = t;
         }
         break;
-      case "feast":
-        if (f.tiles[k] < 0) {
-          f.tiles[k] = team;
-          a.s++;
-        }
-        break;
-      case "stamp":
-        f.tiles[k] = team;
-        break;
+
       case "tops": {
         for (const other of f.actors.slice(i + 1)) {
           const dx = other.x - a.x,
@@ -348,6 +422,7 @@ export function tick(room: State, dt: number) {
               distance(a.x, a.y, other.x, other.y) < 67
             ) {
               a.s++;
+              f.power = Math.min(t + 6000, f.power + 600);
               other.flash = t;
               other.x = random(50, 950);
               other.y = random(50, 510);
@@ -384,7 +459,7 @@ export function tick(room: State, dt: number) {
         distance(a.x, a.y, f.tx, f.ty) < distance(b.x, b.y, f.tx, f.ty) ? a : b,
       );
       if (g === "cover" || distance(closest.x, closest.y, f.tx, f.ty) < 115) {
-        closest.s++;
+        closest.s += g === "ice" ? iceValue(f.beat) : 1;
         closest.flash = t;
       }
     }

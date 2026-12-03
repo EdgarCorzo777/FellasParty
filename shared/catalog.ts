@@ -54,9 +54,52 @@ export const cast = [
     "#94ce99",
     "Infla la garganta antes de anunciar su victoria.",
   ],
+  [
+    "Lumbre",
+    "Dragona farolera",
+    "#f79c58",
+    "Enciende los faroles del desfile con un estornudo.",
+  ],
+  [
+    "Rizo",
+    "Caracol confitero",
+    "#8ddac8",
+    "Lleva una espiral de caramelo en la espalda.",
+  ],
+  [
+    "Nube",
+    "Coneja trapecista",
+    "#e2d6fc",
+    "Cuenta los saltos con las puntas de sus orejas.",
+  ],
+  [
+    "Cobre",
+    "Cangrejo tramoyista",
+    "#fa826b",
+    "Ajusta hasta el último foco con sus pinzas.",
+  ],
+  [
+    "Pipa",
+    "Pingüina directora",
+    "#79acc7",
+    "Dirige la orquesta con un ala y pasa página con la otra.",
+  ],
+  [
+    "Sol",
+    "Leona del carrusel",
+    "#eabb69",
+    "Su melena guarda confeti de cada función.",
+  ],
 ] as const;
 export type Controls =
-  "move" | "action" | "pair" | "pick" | "trace" | "face" | "rub" | "view";
+  | "move"
+  | "action"
+  | "pair"
+  | "pick"
+  | "trace"
+  | "face"
+  | "rub"
+  | "view";
 export interface Game {
   id: string;
   name: string;
@@ -84,20 +127,20 @@ export const games = [
     "curtain",
     "Bajo el telón",
     "Booksquirm",
-    "Busca el círculo iluminado antes de que baje el telón. Cada acierto suma un punto.",
+    "Corre al foco antes de que caiga el telón. El refugio se encoge en cada caída.",
   ),
   game(
     "flags",
     "A la orden, batuta",
     "Shy Guy Says",
-    "Espera la señal definitiva. Toca el símbolo correcto antes del siguiente compás.",
+    "Espera la bandera definitiva. Anticiparte gasta el turno. Una respuesta rápida vale doble.",
     "pair",
   ),
   game(
     "escape",
     "Fuga entre bastidores",
     "Dungeon Duos",
-    "El tramoyista alinea el puente con la marca usando las flechas. El resto cruza con PASAR. Los roles rotan.",
+    "Alinea el puente dorado. El resto cruza con PASAR. Los roles rotan y el siguiente tramo exige más precisión.",
     "action",
     true,
     45,
@@ -107,54 +150,60 @@ export const games = [
     "tiles",
     "Pista de neón",
     "Hexagon Heat",
-    "Busca la baldosa con el símbolo anunciado. Cuando se apague la pista solo esa zona puntúa.",
+    "Busca el símbolo anunciado antes del apagón. Dos aciertos seguidos y los siguientes valen doble.",
   ),
   game(
     "soda",
     "El sifón traicionero",
     "Bowser’s Big Blast",
-    "En tu turno elige una válvula libre. Las seguras dan puntos. El sifón pierde presión tras el estallido.",
+    "Elige una válvula. La recompensa sube con cada válvula segura, pero un estallido te quita puntos.",
     "pick",
   ),
   game(
     "cover",
     "Foto de portada",
     "Slaparazzi",
-    "Métete en el encuadre. Quien esté más cerca del objetivo cuando salte el flash gana la foto.",
+    "Busca el centro del encuadre y empuja a tus rivales antes del flash.",
+    "action",
+    false,
+    35,
+    "Empujar",
   ),
   game(
     "feast",
     "Banquete de feria",
     "Eatsa Pizza",
-    "Recorre con tu equipo la oblea. Cada porción que pisan por primera vez suma al equipo.",
-    "move",
+    "Corre a una porción de oblea y pulsa Morder. Cada mordisco alcanza también las porciones vecinas.",
+    "action",
     true,
+    35,
+    "Morder",
   ),
   game(
     "tops",
     "Choque de peonzas",
     "Bumper Balls",
-    "Toma impulso y choca contra otras peonzas. Saca rivales por el borde para sumar.",
+    "Acelera, toma impulso y empuja a tus rivales fuera de la peonza. Suelta el mando para frenar.",
   ),
   game(
     "bulbs",
     "La última bombilla",
     "The Final Countdown",
-    "Vigila las cuentas de las baldosas. Evita los apagones y salta en el último momento.",
+    "Sal de las baldosas a cero o salta cuando se apaguen. Saltar sobre un apagón vale doble.",
     "action",
   ),
   game(
     "face",
     "Muecas de cartel",
     "Face Lift",
-    "Arrastra los tres rasgos en el celular hasta calcar las marcas de la máscara.",
+    "Arrastra cada rasgo hacia su marca. Encajar los tres te da una máscara nueva para seguir sumando.",
     "face",
   ),
   game(
     "camera",
     "Safari de camerinos",
     "Camera Shy",
-    "Busca rivales en tu visor privado y toma una foto cuando estén a tu alcance. Los flashes revelan posiciones.",
+    "Busca rivales en tu visor privado y toma una foto cuando estén a tu alcance. Una foto de grupo da un punto extra. Los flashes revelan posiciones.",
     "view",
     false,
     40,
@@ -164,20 +213,20 @@ export const games = [
     "shake",
     "Soda hasta el techo",
     "Shake It Up",
-    "Alterna los botones para bombear. Cada pulsación alterna válida aumenta la altura de tu chorro.",
+    "Alterna los dos botones para bombear. Encadena cuatro golpes seguidos sin repetir para ganar presión extra.",
     "pair",
   ),
   game(
     "parade",
     "Desfile a contramano",
     "Pushy Penguins",
-    "Esquiva las filas de carrozas. Cruzar cada fila sin chocar suma un punto.",
+    "Busca el hueco del desfile. Una carroza te empuja al chocar; pasar por el centro del hueco vale doble.",
   ),
   game(
     "wash",
     "Lavado de carrozas",
     "At the Chomp Wash",
-    "Frota todas las manchas de tu sección en el celular. Cada mancha limpia suma para tu equipo.",
+    "Frota las manchas. Al completar tu carroza recibes una bonificación y otra carroza para lavar.",
     "rub",
     true,
   ),
@@ -185,41 +234,43 @@ export const games = [
     "ice",
     "Torre de helado",
     "Coney Island",
-    "Busca la sombra de cada bola de helado. El cono más cercano en el momento de la caída la atrapa.",
+    "Atrapa la bola que cae sobre la marca. Cada cuarta bola es dorada y vale tres puntos.",
   ),
   game(
     "leap",
     "Salto de farol",
     "Leaf Leap",
-    "Mira el camino de tu farol y toca el lado donde está el siguiente apoyo. Un error te hace bajar.",
+    "Mira el próximo farol y salta a su lado. Cada quinto peldaño fija un punto de guardado.",
     "pair",
   ),
   game(
     "stamp",
     "Guerra de sellos",
     "Stamp Out!",
-    "Pisa la lona para estampar el sello de tu equipo. Al cierre cuentan las casillas que conservan.",
-    "move",
+    "Corre y pulsa Sellar para pintar una cruz. Puedes repintar el color rival hasta el último segundo.",
+    "action",
     true,
+    35,
+    "Sellar",
   ),
   game(
     "cut",
     "Pulso de papel",
     "Crazy Cutters",
-    "Recorre el contorno punteado con un solo dedo. Completa el trazado evitando salirte de la línea.",
+    "Sigue el contorno de un trazo. Encadena puntos vecinos para mantener la precisión; puedes empezar de nuevo.",
     "trace",
   ),
   game(
     "stilts",
     "Zancos gigantes",
     "Mush Pit / Toadstool Titan",
-    "Recoge los zancos dorados y alcanza a otros jugadores antes de perder la ventaja.",
+    "Recoge los zancos dorados. Cada rival que tocas te da un punto y prolonga tu turno.",
   ),
   game(
     "cases",
     "Maletas del cielo",
     "Sandwiched",
-    "Sal de las sombras antes de que caigan las maletas. Salta sobre ellas para evitar el golpe.",
+    "Aléjate de las maletas o salta cuando toquen el suelo. Un salto dentro de la marca vale doble.",
     "action",
   ),
 ];
@@ -259,6 +310,8 @@ export interface Actor {
   y: number;
   vx: number;
   vy: number;
+  glideX?: number;
+  glideY?: number;
   s: number;
   hits: number;
   last: number;
@@ -267,6 +320,7 @@ export interface Actor {
   step: number;
   flash: number;
   shape: number[];
+  goal?: number[];
   marks: number[];
 }
 export interface Field {

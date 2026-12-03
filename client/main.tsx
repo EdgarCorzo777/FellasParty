@@ -3,12 +3,17 @@ import { createRoot } from "react-dom/client";
 import { io } from "socket.io-client";
 import QRCode from "qrcode";
 import { cast, games, tint, type State, type Player } from "../shared/catalog";
-import { carnival, sprite } from "./art";
+import { carnival } from "./art";
 import { Preview } from "./preview";
 import { Controls, type Visor } from "./controller";
+import { soundtrack } from "./music";
 import "./style.css";
 
-const socket = io({ autoConnect: false }),
+const socket = io({
+    autoConnect: false,
+    transports: ["websocket", "polling"],
+    tryAllTransports: true,
+  }),
   role = location.pathname === "/join" ? "player" : "host",
   urlCode = new URLSearchParams(location.search).get("sala") || "",
   key = "fellas:" + role + ":" + (role === "host" ? "screen" : urlCode);
@@ -43,26 +48,16 @@ function Portrait({
   size?: number;
   happy?: boolean;
 }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const c = ref.current!.getContext("2d")!;
-    const paint = () => {
-      c.clearRect(0, 0, 160, 160);
-      sprite(c, skin, 80, 83, 142, performance.now() / 1000, happy);
-    };
-    paint();
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const timer = setInterval(paint, 100);
-      return () => clearInterval(timer);
-    }
-  }, [skin, happy]);
   return (
-    <canvas
-      aria-label={cast[skin][0]}
-      ref={ref}
-      width={160}
-      height={160}
-      style={{ width: size, height: size }}
+    <img
+      alt={cast[skin][0]}
+      src={"/cast/" + skin + ".webp"}
+      width={size}
+      height={size}
+      style={{
+        objectFit: "contain",
+        transform: happy ? "rotate(-5deg)" : undefined,
+      }}
     />
   );
 }
@@ -74,7 +69,11 @@ function Poster() {
     [1, 6, 3, 2, 0, 9].forEach((skin, i) => {
       const x = [145, 290, 425, 556, 695, 845][i],
         y = [371, 398, 387, 411, 385, 392][i];
-      sprite(c, skin, x, y, [161, 161, 173, 185, 193, 171][i], 1.1);
+      const size = [161, 161, 173, 185, 193, 171][i],
+        portrait = new Image();
+      portrait.onload = () =>
+        c.drawImage(portrait, x - size / 2, y - size / 2, size, size);
+      portrait.src = "/cast/" + skin + ".webp";
     });
   }, []);
   return (
@@ -126,6 +125,12 @@ function Ranks({ s }: { s: State }) {
 }
 function App() {
   const [s, setS] = useState<State | null>(null),
+    [music, setMusic] = useState(
+      localStorage.getItem("fellas-music") !== "off",
+    ),
+    [immersive, setImmersive] = useState(false),
+    [fullHint, setFullHint] = useState(""),
+    [ping, setPing] = useState<number | null>(null),
     [entry, setEntry] = useState<Entry | null>(null),
     [name, setName] = useState(""),
     [code, setCode] = useState(urlCode),
@@ -140,36 +145,60 @@ function App() {
     err("");
     setBusy(true);
     const prior = resume ? saved() : null;
-    socket
-      .timeout(5000)
-      .emit(
-        "enter",
-        {
-          role,
-          code: prior?.code || (role === "player" ? code : ""),
-          token: prior?.token,
-          name,
-        },
-        (timeout: Error | null, r: Entry & { error?: string }) => {
-          setBusy(false);
-          if (timeout) {
-            err("Se perdió la conexión. Intenta otra vez.");
-            return;
+    socket.timeout(5000).emit(
+      "enter",
+      {
+        role,
+        code: prior?.code || (role === "player" ? code : ""),
+        token: prior?.token,
+        name,
+      },
+      (timeout: Error | null, r: Entry & { error?: string }) => {
+        setBusy(false);
+        if (timeout) {
+          err("Se perdió la conexión. Intenta otra vez.");
+          return;
+        }
+        if (r.error) {
+          err(r.error);
+          if (resume) {
+            sessionStorage.removeItem(key);
+            setEntry(null);
+            setS(null);
           }
-          if (r.error) {
-            err(r.error);
-            if (resume) {
-              sessionStorage.removeItem(key);
-              setEntry(null);
-              setS(null);
-            }
-            return;
-          }
-          sessionStorage.setItem(key, JSON.stringify(r));
-          setEntry(r);
-          page("Portada");
-        },
+          return;
+        }
+        sessionStorage.setItem(key, JSON.stringify(r));
+        setEntry(r);
+        page("Portada");
+      },
+    );
+  };
+  useEffect(() => {
+    if (role === "host" && music && audio && s?.phase === "play")
+      return soundtrack(audio, s.game);
+  }, [music, s?.phase, s?.game]);
+  useEffect(() => {
+    const update = () => setImmersive(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
+  const expand = () => {
+    if (document.fullscreenEnabled) {
+      document.documentElement
+        .requestFullscreen()
+        .catch(() =>
+          setFullHint("Puedes ampliar el mando desde el menú de tu navegador."),
+        );
+    } else
+      setFullHint(
+        "Para ocultar las barras, añade el mando a la pantalla de inicio desde el menú del navegador y ábrelo desde allí.",
       );
+  };
+  const enableAudio = () => {
+    if (!audio && typeof AudioContext !== "undefined")
+      audio = new AudioContext();
+    void audio?.resume();
   };
   useEffect(() => {
     const up = () => {
@@ -220,17 +249,44 @@ function App() {
         color: { dark: "#292537", light: "#fff3d7" },
       }).then(setQr);
   }, [entry?.code, join.href]);
+  useEffect(() => {
+    if (role !== "player" || !entry || !online) {
+      setPing(null);
+      return;
+    }
+    const measure = () => {
+      const start = performance.now();
+      socket.timeout(2500).emit("latency", (err: Error | null) => {
+        if (active) setPing(err ? null : Math.round(performance.now() - start));
+      });
+    };
+    let active = true;
+    measure();
+    const timer = setInterval(measure, 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [entry?.id, online]);
   const begin = () => {
-    if (!audio && typeof AudioContext !== "undefined")
-      audio = new AudioContext();
-    audio?.resume();
+    if (role === "host") enableAudio();
+    if (role === "player" && document.fullscreenEnabled) expand();
     connect();
   };
   const p = s?.players.find((p) => p.id === entry?.id),
     g = games.find((g) => g.id === s?.game);
   const teamName = (p: Player) => (p.team ? "Coral" : "Menta");
   return (
-    <div className="shell">
+    <div
+      className={
+        "shell " +
+        (entry && role === "player"
+          ? "handset phase-" + s?.phase
+          : entry && s?.phase === "play"
+            ? "theatre"
+            : "")
+      }
+    >
       <header>
         <div className="brand">
           <b className="brandmark">★</b> Fellas<span>Party</span>
@@ -248,9 +304,37 @@ function App() {
             ))}
           </nav>
         )}
+        {entry && role === "player" && ping !== null && (
+          <small className="latency" title="Tiempo de ida y vuelta al servidor">
+            {ping} ms
+          </small>
+        )}
+        {entry && role === "player" && !immersive && (
+          <button className="utility" onClick={expand}>
+            Ampliar mando
+          </button>
+        )}
+        {entry && role === "host" && (
+          <button
+            className="utility"
+            aria-pressed={music}
+            onClick={() => {
+              enableAudio();
+              localStorage.setItem("fellas-music", music ? "off" : "on");
+              setMusic(!music);
+            }}
+          >
+            Música {music ? "activada" : "apagada"}
+          </button>
+        )}
         {entry && <b className="ticket">SALA {entry.code}</b>}
       </header>
       <main>
+        {entry && fullHint && (
+          <p className="notice" onClick={() => setFullHint("")}>
+            {fullHint}
+          </p>
+        )}
         {error && (
           <p className="notice" role="alert">
             {error}
@@ -296,7 +380,7 @@ function App() {
             {[
               ["2–6", "jugadores"],
               ["20", "minijuegos"],
-              ["10", "personajes"],
+              [String(cast.length), "personajes"],
             ].map(([v, l]) => (
               <div key={l}>
                 <b>{v}</b>
@@ -428,7 +512,10 @@ function App() {
                       s.players.length < 2 ||
                       s.players.some((p) => !p.ready || !p.online)
                     }
-                    onClick={() => socket.emit("start")}
+                    onClick={() => {
+                      enableAudio();
+                      socket.emit("start");
+                    }}
                   >
                     Empezar partida →
                   </button>
@@ -514,7 +601,9 @@ function App() {
                     <Controls
                       s={s}
                       p={p}
-                      send={(d) => socket.emit("input", d)}
+                      send={(d) => {
+                        if (socket.connected) socket.emit("input", d);
+                      }}
                       view={view}
                     />
                   </>

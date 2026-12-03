@@ -15,6 +15,8 @@ const root = resolve("dist"),
     ".html": "text/html",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".webp": "image/webp",
+    ".webmanifest": "application/manifest+json",
   };
 const http = createServer(async (req, res) => {
   try {
@@ -71,13 +73,15 @@ function publicState(r: Room) {
     },
   };
 }
-function broadcast(r: Room) {
-  io.to(r.s.code).emit(
+function broadcast(r: Room, frame = false, hostOnly = false) {
+  if (hostOnly && !r.hostSocket) return;
+  const target = io.to(hostOnly ? r.hostSocket : r.s.code);
+  (frame ? target.volatile : target).emit(
     "state",
     publicState(r),
     Math.max(0, r.s.ends - Date.now()),
   );
-  if (r.s.game === "camera" && r.s.phase === "play") {
+  if (!hostOnly && r.s.game === "camera" && r.s.phase === "play") {
     for (const a of r.s.field!.actors) {
       const sid = r.sockets.get(a.id);
       if (sid)
@@ -95,6 +99,9 @@ io.on("connection", (socket) => {
     player = "",
     events = 0,
     windowStart = Date.now();
+  socket.on("latency", (ack) => {
+    if (typeof ack === "function") ack();
+  });
   socket.on("enter", (raw, ack) => {
     if (typeof ack !== "function") return;
     if (room || !raw || typeof raw !== "object")
@@ -259,7 +266,7 @@ io.on("connection", (socket) => {
       events = 0;
       windowStart = Date.now();
     }
-    if (++events > 120) return;
+    if (++events > 120 && !(data.x === 0 && data.y === 0)) return;
     if (input(room.s, player, data, room.unsafe)) room.unsafe = randomInt(6);
   });
   socket.on("disconnect", () => {
@@ -309,9 +316,10 @@ setInterval(() => {
       } else if (s.phase === "play") finishRound(s, now);
       else afterResult(s, r.deck, now, r.previous);
       broadcast(r);
-    } else if (frames % 2 === 0) broadcast(r);
+    } else if (s.phase === "play" || frames % 10 === 0)
+      broadcast(r, true, s.phase === "play" && frames % 3 !== 0);
   }
-}, 40);
+}, 32);
 http.listen(port, "0.0.0.0", () =>
   console.log(
     "Fellas Party · http://localhost:" +

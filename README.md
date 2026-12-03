@@ -1,6 +1,6 @@
 # Fellas Party
 
-Juego web de feria nocturna para una pantalla y entre dos y seis celulares. Cada torneo tiene ocho rondas. El catálogo incluye veinte minijuegos y diez personajes originales.
+Juego web de feria nocturna para una pantalla y entre dos y seis celulares. Cada torneo tiene ocho rondas. El catálogo incluye veinte minijuegos y dieciséis personajes originales en 3D.
 
 ## Jugar por internet
 
@@ -22,6 +22,12 @@ Abre **http://localhost:3000** en el computador, conecta el televisor si lo dese
 
 Si el computador tiene varias interfaces de red, abre la pantalla principal desde su dirección IP de Wi-Fi, por ejemplo `http://192.168.1.20:3000`. El QR usará esa dirección. El servidor debe ser accesible desde los celulares en el puerto elegido. La variable `PORT` permite cambiar el puerto. Para alojarlo detrás de un proxy, reenvía tanto HTTP como las conexiones WebSocket de Socket.IO al mismo proceso.
 
+## Mandos, imagen y sonido
+
+Al pulsar **Entrar** el celular solicita pantalla completa si su navegador lo permite. **Ampliar mando** permite volver a solicitarla. El mando se adapta en vertical y horizontal. En el encabezado se muestra el tiempo de ida y vuelta al servidor en milisegundos.
+
+La pantalla principal usa WebGL para las veinte arenas y muestra una vista 2D en equipos sin WebGL. La música de cada ronda sale por la pantalla principal y se puede silenciar desde el encabezado.
+
 ## El torneo
 
 Los grupos de cuatro o seis personas juegan dos rondas por equipos con compañeros distintos. Los demás tamaños de sala juegan ocho rondas individuales. Las pruebas se sortean sin repetirse. En cada ronda aparece una demostración y el mando cambia según la mecánica.
@@ -32,7 +38,7 @@ Al recargar la misma pestaña, el jugador conserva su plaza y sus puntos. El anf
 
 ## Desarrollo y pruebas
 
-- `client/` contiene la interfaz React, la pantalla Phaser y el mando táctil.
+- `client/` contiene la interfaz React, la escena 3D de Three.js y el mando táctil.
 - `shared/` contiene los personajes, las reglas y la simulación que también usa la demostración.
 - `server/` controla las salas, procesa las acciones, determina resultados y sirve el cliente compilado.
 - `npm run dev` compila e inicia el servidor. Vuelve a compilar después de editar el cliente.

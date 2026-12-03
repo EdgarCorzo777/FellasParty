@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from "react";
-import { draw } from "./draw";
 import {
   bridgeTarget,
   lane,
@@ -10,10 +9,9 @@ import {
 import { input, tick } from "../shared/engine";
 
 export function Preview({ initial }: { initial: State }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const demo = structuredClone(initial),
-      c = canvas.current!.getContext("2d")!,
       f = demo.field!;
     let step = 0;
     function animate() {
@@ -40,6 +38,8 @@ export function Preview({ initial }: { initial: State }) {
         const len = Math.max(20, Math.hypot(x - a.x, y - a.y));
         const data: Input = { x: (x - a.x) / len, y: (y - a.y) / len };
         if (g === "flags") b = f.sign;
+        if (["cover", "feast", "stamp", "bulbs", "cases", "camera"].includes(g))
+          b = 2;
         if (g === "leap") b = lane(f.seed, a.step);
         if (g === "shake") b = step % 2;
         if (g === "escape") {
@@ -56,20 +56,21 @@ export function Preview({ initial }: { initial: State }) {
         }
         if (g === "soda")
           b = [0, 1, 2, 3, 4, 5].find((k) => !f.used.includes(k)) ?? 0;
-        if (step % 3 === 0 || g === "flags") data.button = b;
+        if (g === "flags" ? f.elapsed % 2200 > 850 : step % 3 === 0)
+          data.button = b;
         const feature = step % 3,
           point = outline[step % outline.length];
         if (g === "cut" || g === "wash" || g === "face")
           Object.assign(data, {
             u:
               g === "face"
-                ? f.target[feature * 2]
+                ? (a.goal ?? f.target)[feature * 2]
                 : g === "wash"
                   ? ((step % 8) + 0.5) / 8
                   : point[0],
             v:
               g === "face"
-                ? f.target[feature * 2 + 1]
+                ? (a.goal ?? f.target)[feature * 2 + 1]
                 : g === "wash"
                   ? ((Math.floor(step / 8) % 6) + 0.5) / 6
                   : point[1],
@@ -78,19 +79,27 @@ export function Preview({ initial }: { initial: State }) {
         input(demo, a.id, data, 3);
       });
       tick(demo, 100);
-      draw(c, demo, f.elapsed);
     }
     animate();
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setInterval(animate, 100);
-    return () => clearInterval(timer);
+    let active = true,
+      close: (() => void) | undefined;
+    import("./stage").then(({ mountStage }) => {
+      if (active && surface.current)
+        close = mountStage(surface.current, () => demo);
+    });
+    const timer = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? undefined
+      : setInterval(animate, 100);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      close?.();
+    };
   }, [initial.game, initial.round]);
   return (
-    <canvas
-      ref={canvas}
+    <div
+      ref={surface}
       className="preview"
-      width={1000}
-      height={560}
       aria-label="Demostración del minijuego"
     />
   );

@@ -124,7 +124,7 @@ p {
 }
 h1 {
   font:
-    900 clamp(78px, 8.8vw, 140px)/0.79 Georgia,
+    900 clamp(78px, 8.8vw, 140px) / 0.79 Georgia,
     serif;
   letter-spacing: -0.08em;
   margin: 30px 0 23px;
@@ -221,7 +221,7 @@ article,
 }
 h2 {
   font:
-    bold clamp(32px, 4vw, 58px)/1.1 Georgia,
+    bold clamp(32px, 4vw, 58px) / 1.1 Georgia,
     serif;
   letter-spacing: -0.045em;
   margin: 0 0 22px;
@@ -542,4 +542,207 @@ h3 {
 }
 .preview + .demo b {
   font-size: 20px;
+}
+.preview {
+  aspect-ratio: 1000 / 560;
+  overflow: hidden;
+}
+.preview canvas,
+.stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.utility,
+.controlhelp summary {
+  background: #393345;
+  color: var(--paper);
+  border: 1px solid #75657a;
+  border-radius: 18px;
+  padding: 8px 15px;
+  cursor: pointer;
+}
+.utility {
+  margin-left: auto;
+}
+.latency {
+  font: 600 12px system-ui;
+  color: #a6d8c6;
+  white-space: nowrap;
+}
+.theatre {
+  max-width: 1550px;
+  padding: 0 clamp(12px, 3vw, 48px) 16px;
+}
+.theatre header {
+  min-height: 48px;
+}
+.theatre main {
+  padding-top: 10px;
+}
+.theatre .gameframe {
+  max-width: min(100%, calc((100dvh - 143px) * 1.7857));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.theatre .gameframe h2 {
+  font-size: clamp(19px, 2.2vw, 32px);
+  margin: 0 0 5px;
+}
+.theatre .round {
+  float: right;
+  margin: 0 0 5px 10px;
+}
+.theatre .stage {
+  clear: both;
+  box-shadow: 0 9px 25px #110c2180;
+}
+.theatre .scorestrip {
+  justify-content: center;
+}
+.theatre .scorestrip b {
+  background: #40364b;
+  padding: 5px 12px;
+  border-radius: 6px;
+}
+@media (max-width: 650px) {
+  .theatre .round {
+    float: none;
+  }
+}
+.handset {
+  min-height: 100dvh;
+  padding: max(6px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+.handset header {
+  min-height: 46px;
+  padding: 5px 0;
+}
+.handset main {
+  padding-top: 12px;
+}
+.handset.phase-play .brand {
+  display: none;
+}
+.handset.phase-play .card {
+  background: none;
+  border: 0;
+  padding: 0;
+  max-width: 900px;
+}
+.handset.phase-play .round,
+.handset.phase-play .remotehead {
+  margin: 4px 0;
+}
+.handset.phase-play h2 {
+  font-size: clamp(22px, 5vw, 34px);
+  margin: 4px 0 8px;
+}
+.controlhelp summary {
+  display: inline-block;
+  font-size: 13px;
+}
+.handset .controls {
+  gap: clamp(18px, 6vw, 62px);
+  margin: clamp(20px, 5vh, 48px) 0 10px;
+  justify-content: space-around;
+}
+.handset .action {
+  min-height: 74px;
+  min-width: clamp(82px, 22vw, 150px);
+  border-radius: 24px;
+  touch-action: none;
+  user-select: none;
+}
+.action:active:enabled {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+.handset .pad {
+  width: clamp(136px, 40vmin, 215px);
+  height: auto;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  background: radial-gradient(circle, #504459, #292535 72%);
+}
+.layout-pick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.handset .layout-pick {
+  gap: 16px;
+}
+.handset .touchsurface {
+  width: min(78vw, 50dvh, 370px);
+  margin: 4px auto;
+}
+.handset .visor {
+  width: min(44vw, 24dvh);
+}
+.handset .controls:empty {
+  display: none;
+}
+@media (orientation: portrait) {
+  .handset.phase-play .card {
+    min-height: calc(
+      100dvh - 95px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
+    display: flex;
+    flex-direction: column;
+  }
+  .handset.phase-play .controls:not(:empty) {
+    margin-top: auto;
+    padding-top: 20px;
+    margin-bottom: clamp(20px, 9dvh, 90px);
+  }
+  .handset.phase-play .touchsurface {
+    margin: auto;
+  }
+  .handset.phase-play .visor {
+    margin: 12px auto;
+  }
+}
+.handset .picker {
+  gap: 12px;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .handset.phase-play header {
+    position: absolute;
+    right: max(12px, env(safe-area-inset-right));
+    border: 0;
+    z-index: 1;
+  }
+  .handset.phase-play .round,
+  .handset.phase-play .remotehead {
+    max-width: 50%;
+  }
+  .handset.phase-play .card {
+    position: relative;
+  }
+  .handset .controls {
+    margin: 8px 0;
+    justify-content: space-evenly;
+  }
+  .handset .touchsurface {
+    width: min(50vw, 57dvh);
+    margin: 4px auto;
+  }
+  .handset .visor {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(20vw, 35dvh);
+    pointer-events: none;
+  }
+  .handset .layout-view {
+    justify-content: space-between;
+  }
+  .handset .pad {
+    width: min(39dvh, 190px);
+  }
 }

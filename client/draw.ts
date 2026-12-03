@@ -7,7 +7,7 @@ import {
   tint,
   type State,
 } from "../shared/catalog";
-import { period, walls } from "../shared/arena";
+import { period, walls, refugeRadius, iceValue } from "../shared/arena";
 import { sprite } from "./art";
 type C = CanvasRenderingContext2D;
 function rect(
@@ -95,8 +95,19 @@ export function draw(c: C, s: State, now: number) {
   };
   if (["curtain", "cases", "ice", "cover"].includes(id)) {
     target(
-      id === "curtain" ? 117 : id === "cases" ? 140 : id === "ice" ? 80 : 69,
-      { curtain: "↓", cases: "!", ice: "▼", cover: "◎" }[id]!,
+      id === "curtain"
+        ? refugeRadius(f.beat)
+        : id === "cases"
+          ? 140
+          : id === "ice"
+            ? 80
+            : 69,
+      {
+        curtain: "↓",
+        cases: "!",
+        ice: iceValue(f.beat) === 3 ? "★" : "▼",
+        cover: "◎",
+      }[id]!,
     );
     rect(c, 0, 0, 1000 * b, 8, "#ffd389");
     if (id === "cases") {

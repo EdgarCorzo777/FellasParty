@@ -27,6 +27,13 @@ test("Seis mandos, sala llena, reconexión y primera ronda en pantalla", async (
         await page.goto(base + "/join?sala=" + code);
         await page.getByLabel("Tu apodo").fill("Fella " + i);
         await page.getByRole("button", { name: "Entrar" }).click();
+        await expect(page.locator(".latency")).toHaveText(/\d+ ms/);
+        if (await page.evaluate(() => document.fullscreenEnabled))
+          await expect
+            .poll(() =>
+              page.evaluate(() => Boolean(document.fullscreenElement)),
+            )
+            .toBe(true);
         await page.getByRole("button", { name: "Estoy listo" }).click();
         return page;
       }),

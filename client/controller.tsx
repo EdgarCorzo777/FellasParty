@@ -16,6 +16,15 @@ type Send = (data: Input) => void;
 function Pad({ send }: { send: Send }) {
   const [pos, set] = useState([0, 0]);
   const active = useRef<number | null>(null);
+  const last = useRef(0),
+    pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const axis = useRef({ x: 0, y: 0 });
+  const transmit = () => {
+    clearTimeout(pending.current);
+    pending.current = undefined;
+    last.current = performance.now();
+    send(axis.current);
+  };
   const move = (e: React.PointerEvent<HTMLDivElement>) => {
     if (active.current !== e.pointerId) return;
     const r = e.currentTarget.getBoundingClientRect(),
@@ -23,11 +32,16 @@ function Pad({ send }: { send: Send }) {
       y = (e.clientY - r.top - r.height / 2) / (r.height * 0.35),
       k = Math.max(1, Math.hypot(x, y));
     set([x / k, y / k]);
-    send({ x: x / k, y: y / k });
+    axis.current = { x: x / k, y: y / k };
+    const wait = 25 - (performance.now() - last.current);
+    if (wait <= 0) transmit();
+    else if (!pending.current) pending.current = setTimeout(transmit, wait);
   };
   function stop() {
     if (active.current !== null) {
       active.current = null;
+      clearTimeout(pending.current);
+      pending.current = undefined;
       set([0, 0]);
       send({ x: 0, y: 0 });
     }
@@ -44,14 +58,22 @@ function Pad({ send }: { send: Send }) {
       className="pad"
       aria-label="Control de movimiento"
       onPointerDown={(e) => {
+        if (active.current !== null) return;
+        last.current = -Infinity;
         active.current = e.pointerId;
         e.currentTarget.setPointerCapture(e.pointerId);
         move(e);
       }}
       onPointerMove={move}
-      onLostPointerCapture={stop}
-      onPointerUp={stop}
-      onPointerCancel={stop}
+      onLostPointerCapture={(e) => {
+        if (e.pointerId === active.current) stop();
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerId === active.current) stop();
+      }}
+      onPointerCancel={(e) => {
+        if (e.pointerId === active.current) stop();
+      }}
     >
       <span>▲</span>
       <i
@@ -90,8 +112,8 @@ export function Controls({
         c.lineWidth = 3;
         c.beginPath();
         c.arc(
-          f.target[i] * 300,
-          f.target[i + 1] * 300,
+          (a.goal ?? f.target)[i] * 300,
+          (a.goal ?? f.target)[i + 1] * 300,
           k === 2 ? 18 : 12,
           0,
           2 * Math.PI,
@@ -149,7 +171,12 @@ export function Controls({
       key={n}
       className="action"
       disabled={disabled}
-      onClick={() => send({ button: n })}
+      onPointerDown={(e) => {
+        if (e.button === 0) send({ button: n });
+      }}
+      onClick={(e) => {
+        if (e.detail === 0) send({ button: n });
+      }}
     >
       {label}
     </button>
@@ -202,7 +229,10 @@ export function Controls({
         <b>{a.s} pts</b>
       </div>
       <h2>{g.name}</h2>
-      <p>{g.help}</p>
+      <details className="controlhelp">
+        <summary>Cómo jugar</summary>
+        <p>{g.help}</p>
+      </details>
       {surface && (
         <canvas
           className={"touchsurface " + (g.controls === "view" ? "visor" : "")}
@@ -230,7 +260,7 @@ export function Controls({
               s.players.find((q) => q.id === f.actors[f.turn].id)?.name}
         </p>
       )}
-      <div className="controls">
+      <div className={"controls layout-" + g.controls}>
         {extra || (
           <>
             {["move", "action", "view"].includes(g.controls) && (

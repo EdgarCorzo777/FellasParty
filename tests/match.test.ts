@@ -111,6 +111,42 @@ test("Los empates comparten puntos y el desempate solo admite finalistas", () =>
   finishRound(s, 200);
   assert.deepEqual(s.champions, ["1"]);
 });
+test("Las mordidas y sellos respetan los bordes y el tiempo entre acciones", () => {
+  for (const id of ["feast", "stamp"]) {
+    const s = room(4);
+    beginRound(s, id, 0, []);
+    const f = s.field!,
+      a = f.actors[0];
+    a.x = 999;
+    a.y = 0;
+    input(s, a.id, { button: 2 }, 0);
+    assert.deepEqual(
+      f.tiles.flatMap((v, k) => (v >= 0 ? [k] : [])),
+      [10, 11, 23],
+    );
+    a.x = 25;
+    a.y = 535;
+    tick(s, 120);
+    input(s, a.id, { button: 2 }, 0);
+    assert.equal(f.tiles.filter((v) => v >= 0).length, 3);
+    tick(s, 220);
+    input(s, a.id, { button: 2 }, 0);
+    assert.equal(f.tiles.filter((v) => v >= 0).length, 6);
+  }
+});
+test("Una salida falsa gasta la señal y una respuesta rápida vale doble", () => {
+  const s = room(2);
+  beginRound(s, "flags", 0, []);
+  const f = s.field!;
+  input(s, "0", { button: f.sign }, 0);
+  tick(s, 1000);
+  input(s, "0", { button: f.sign }, 0);
+  input(s, "1", { button: f.sign }, 0);
+  assert.deepEqual(
+    f.actors.map((a) => a.s),
+    [0, 2],
+  );
+});
 test("Solo el jugador de turno puede abrir una válvula", () => {
   const s = room(3);
   beginRound(s, "soda", 0, []);

@@ -1,0 +1,9 @@
+{
+  "name": "Fellas Party · Mando",
+  "short_name": "Fellas Party",
+  "start_url": "/join",
+  "display": "standalone",
+  "background_color": "#252235",
+  "theme_color": "#252235",
+  "icons": [{ "src": "/cast/0.webp", "sizes": "320x320", "type": "image/webp" }]
+}
